@@ -32,7 +32,7 @@ Reactor 单线程模型，指的是所有的 IO 操作都在同一个 NIO 线程
 4）向通信对端发送消息请求或者应答消息。
 
 Reactor 单线程模型示意图如下所示：
-![](https://static001.infoq.cn/resource/image/6f/98/6f640b55857b6b25035d11e7fb351a98.png)Netty系列之Netty线程模型
+![](https://static001.infoq.cn/resource/image/6f/98/6f640b55857b6b25035d11e7fb351a98.png)
 
 图 1-1 Reactor 单线程模型
 
@@ -51,7 +51,7 @@ Reactor 单线程模型示意图如下所示：
 1.2.2. 多线程模型
 Rector 多线程模型与单线程模型最大的区别就是有一组 NIO 线程处理 IO 操作，它的原理图如下：
 
-Netty系列之Netty线程模型
+![](https://static001.infoq.cn/resource/image/b6/fc/b6a4229f5bf7adadc2d5f5b26911f6fc.png)
 
 图 1-2 Reactor 多线程模型
 
@@ -70,7 +70,7 @@ Reactor 多线程模型的特点：
 
 它的线程模型如下图所示：
 
-Netty系列之Netty线程模型
+![](https://static001.infoq.cn/resource/image/a4/95/a46b34a7b47249a31b6bcb8a486c9495.png)
 
 图 1-3 主从 Reactor 多线程模型
 
@@ -88,16 +88,14 @@ Acceptor 线程接收客户端连接请求之后创建新的 SocketChannel，将
 2.1.1. 服务端线程模型
 一种比较流行的做法是服务端监听线程和 IO 线程分离，类似于 Reactor 的多线程模型，它的工作原理图如下：
 
-Netty系列之Netty线程模型
 
-图 2-1 Netty 服务端线程工作流程
+![](https://static001.infoq.cn/resource/image/e5/63/e5da0c60482a1b0f48374ad571822a63.png)图 2-1 Netty 服务端线程工作流程
 
 下面我们结合 Netty 的源码，对服务端创建线程工作流程进行介绍：
 
 第一步，从用户线程发起创建服务端操作，代码如下：
 
-Netty系列之Netty线程模型
-
+![](https://static001.infoq.cn/resource/image/27/7d/27782f4868c0b78ea0b5abbf5662c27d.png)
 图 2-2 用户线程创建服务端代码示例
 
 通常情况下，服务端的创建是在用户进程启动的时候进行，因此一般由 Main 函数或者启动类负责创建，服务端的创建由业务线程负责完成。在创建服务端的时候实例化了 2 个 EventLoopGroup，1 个 EventLoopGroup 实际就是一个 EventLoop 线程组，负责管理 EventLoop 的申请和释放。
@@ -110,20 +108,18 @@ workerGroup 是真正负责 I/O 读写操作的线程组，通过 ServerBootstra
 
 第二步，Acceptor 线程绑定监听端口，启动 NIO 服务端，相关代码如下：
 
-Netty系列之Netty线程模型
-
+![](https://static001.infoq.cn/resource/image/4e/26/4e9822c6479ae083c792fe2f2260d826.png)
 图 2-3 从 bossGroup 中选择一个 Acceptor 线程监听服务端
 
 其中，group() 返回的就是 bossGroup，它的 next 方法用于从线程组中获取可用线程，代码如下：
 
-Netty系列之Netty线程模型
+![](https://static001.infoq.cn/resource/image/3a/43/3af37ba5d92b191938f2496085583c43.png)
 
 图 2-4 选择 Acceptor 线程
 
 服务端 Channel 创建完成之后，将其注册到多路复用器 Selector 上，用于接收客户端的 TCP 连接，核心代码如下：
 
-Netty系列之Netty线程模型
-
+![](https://static001.infoq.cn/resource/image/b4/72/b47b27622b260b7cdb9bfa3fb6f3cb72.png)
 图 2-5 注册 ServerSocketChannel 到 Selector
 
 第三步，如果监听到客户端连接，则创建客户端 SocketChannel 连接，重新注册到 workerGroup 的 IO 线程上。首先看 Acceptor 如何处理客户端的接入：
@@ -134,28 +130,27 @@ Netty系列之Netty线程模型
 
 调用 unsafe 的 read（）方法，对于 NioServerSocketChannel，它调用了 NioMessageUnsafe 的 read() 方法，代码如下：
 
-Netty系列之Netty线程模型
+
+![](https://static001.infoq.cn/resource/image/5d/cd/5d78ba680395bc01fdc20938cf3a0dcd.png)
 
 图 2-7 NioServerSocketChannel 的 read() 方法
 
 最终它会调用 NioServerSocketChannel 的 doReadMessages 方法，代码如下：
 
-Netty系列之Netty线程模型
-
+![](https://static001.infoq.cn/resource/image/54/c6/547f875df3e4357de21573281c31a6c6.png)
 图 2-8 创建客户端连接 SocketChannel
 
 其中 childEventLoopGroup 就是之前的 workerGroup, 从中选择一个 I/O 线程负责网络消息的读写。
 
 第四步，选择 IO 线程之后，将 SocketChannel 注册到多路复用器上，监听 READ 操作。
 
-Netty系列之Netty线程模型
+![](https://static001.infoq.cn/resource/image/76/75/76eb89a529674f4be6a0b58be1ea5775.png)
 
 图 2-9 监听网络读事件
 
 第五步，处理网络的 I/O 读写事件，核心代码如下：
 
-Netty系列之Netty线程模型
-
+![](https://static001.infoq.cn/resource/image/10/d0/10b4359d6308df0f8aa328936e4f60d0.png)
 图 2-10 处理读写事件
 
 2.1.2. 客户端线程模型
